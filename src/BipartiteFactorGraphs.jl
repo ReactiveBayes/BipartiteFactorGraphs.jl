@@ -22,6 +22,7 @@ import Graphs:
     is_directed
 
 export BipartiteFactorGraph,
+    VertexDict,
     add_variable!,
     add_factor!,
     get_variable_data,
@@ -54,6 +55,8 @@ export BipartiteFactorGraph,
     is_bipartite,
     is_directed
 
+include("vertex_dict.jl")
+
 struct UnorderedPair{T}
     a::T
     b::T
@@ -81,6 +84,10 @@ Certain functions may work incorrectly and produce unexpected results if the und
     Edge data keys are stored as `UnorderedPair`s to avoid duplicate entries or access errors. 
     This means that `get_edge_data(g, v1, v2)` is equivalent to `get_edge_data(g, v2, v1)`.
     This also implies that the graph is undirected.
+
+!!! note
+    If `E` is a singleton type (for example `Nothing`), `add_edge!` does not store the edge data, because the type has one value only.
+    `get_edge_data` then returns this value for each edge of the graph, and `edge_data` stays empty.
 
 To construct an empty BipartiteFactorGraph with specified variable, factor and edge data types use the following constructor:
 
@@ -130,10 +137,12 @@ function BipartiteFactorGraph()
     return BipartiteFactorGraph(Any, Any, Any, Dict)
 end
 
-function BipartiteFactorGraph(::Type{TVar}, ::Type{TFac}, ::Type{E}, dict_type::Type{D} = Dict) where {TVar, TFac, E, D}
-    VariableDictType = make_dict_type(dict_type, Int, TVar)
-    FactorDictType = make_dict_type(dict_type, Int, TFac)
-    EdgeDictType = make_dict_type(dict_type, UnorderedPair{Int}, E)
+function BipartiteFactorGraph(
+    ::Type{TVar}, ::Type{TFac}, ::Type{E}, dict_type::Type{D} = Dict; vertex_dict_type = dict_type, edge_dict_type = dict_type
+) where {TVar, TFac, E, D}
+    VariableDictType = make_dict_type(vertex_dict_type, Int, TVar)
+    FactorDictType = make_dict_type(vertex_dict_type, Int, TFac)
+    EdgeDictType = make_dict_type(edge_dict_type, UnorderedPair{Int}, E)
     return BipartiteFactorGraph{TVar, TFac, E, VariableDictType, FactorDictType, EdgeDictType}(
         SimpleGraph{Int}(), VariableDictType(), FactorDictType(), EdgeDictType()
     )
@@ -147,7 +156,7 @@ make_dict_type(::Type{D}, ::Type{K}, ::Type{V}) where {D, K, V} = throw(
 function Base.show(io::IO, g::BipartiteFactorGraph{TVar, TFac, E}) where {TVar, TFac, E}
     n_variables = length(g.variable_data)
     n_factors = length(g.factor_data)
-    n_edges = length(g.edge_data)
+    n_edges = ne(g)
 
     print(io, "BipartiteFactorGraph{$TVar, $TFac, $E} with ")
     print(io, "$n_variables variables, $n_factors factors, and $n_edges edges")
@@ -189,8 +198,10 @@ in either order using get_edge_data.
 """
 function add_edge!(g::BipartiteFactorGraph{TVar, TFac, E}, var::Int, fac::Int, data::E) where {TVar, TFac, E}
     if Graphs.add_edge!(g.graph, var, fac)
-        p = UnorderedPair(var, fac)
-        g.edge_data[p] = data
+        # A singleton type has one value only, so there is nothing to store (see `get_edge_data`)
+        if !Base.issingletontype(E)
+            g.edge_data[UnorderedPair(var, fac)] = data
+        end
         return true
     end
     return false
@@ -223,6 +234,11 @@ Since the graph is undirected, the order of `v1` and `v2` doesn't matter.
 function get_edge_data(g::BipartiteFactorGraph{TVar, TFac, E}, v1::Int, v2::Int) where {TVar, TFac, E}
     # Try both orderings since we're dealing with an undirected graph
     p = UnorderedPair(v1, v2)
+    if Base.issingletontype(E)
+        # `add_edge!` does not store a singleton value. The edge exists if the graph has it.
+        Graphs.has_edge(g.graph, v1, v2) || throw(KeyError(p))
+        return E.instance
+    end
     return g.edge_data[p]
 end
 
