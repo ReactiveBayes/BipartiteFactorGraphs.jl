@@ -10,6 +10,14 @@ CurrentModule = BipartiteFactorGraphs
 BipartiteFactorGraph
 ```
 
+## Storage
+
+The node data and the edge data are stored in dictionaries. Choose the dictionary types with the `vertex_dict_type` and `edge_dict_type` keywords of the constructor. For the node data, `VertexDict` is faster than `Dict`, because the vertex IDs are dense:
+
+```@docs
+VertexDict
+```
+
 ## Graph Construction
 
 Functions for creating and modifying graphs:
