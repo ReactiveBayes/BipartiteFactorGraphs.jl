@@ -22,8 +22,11 @@ end
 VertexDict{V}() where {V} = VertexDict{V}(Vector{V}(), BitVector(), 0)
 
 make_dict_type(::Type{VertexDict}, ::Type{Int}, ::Type{V}) where {V} = VertexDict{V}
-make_dict_type(::Type{VertexDict}, ::Type{K}, ::Type{V}) where {K, V} =
-    throw(ArgumentError("`VertexDict` supports only `Int` keys, not `$K`. Use it only for the node data (`vertex_dict_type`)."))
+make_dict_type(::Type{VertexDict}, ::Type{K}, ::Type{V}) where {K, V} = throw(
+    ArgumentError(
+        "`VertexDict` supports only `Int` keys, not `$K`. Use it only for the node data (`vertex_dict_type`)."
+    )
+)
 
 Base.length(d::VertexDict) = d.count
 Base.isempty(d::VertexDict) = d.count == 0
